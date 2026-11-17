@@ -46,6 +46,7 @@ def get_chat_model(temperature: float = None, max_tokens: int = 1500) -> BaseCha
             openai_api_key=settings.OPENAI_API_KEY,
             temperature=temp,
             max_tokens=max_tokens,
+            stream_usage=True,
         )
         return main_llm
         
@@ -67,6 +68,7 @@ def get_chat_model(temperature: float = None, max_tokens: int = 1500) -> BaseCha
             openai_api_base="https://api.deepseek.com/v1",
             temperature=temp,
             max_tokens=max_tokens,
+            stream_usage=True,  # token usage is reported even when the answer is streamed
         )
 
     elif provider == "custom_openai":
@@ -88,6 +90,7 @@ def get_chat_model(temperature: float = None, max_tokens: int = 1500) -> BaseCha
             openai_api_base=base_url,
             temperature=temp,
             max_tokens=max_tokens,
+            stream_usage=True,
         )
 
     else:

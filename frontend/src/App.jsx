@@ -41,6 +41,10 @@ export default function App() {
   const [healthData, setHealthData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [currentStage, setCurrentStage] = useState(null);
+  // Live view of a running turn: activity feed (tools, findings) + the answer as it streams in
+  const [activity, setActivity] = useState([]);
+  const [draft, setDraft] = useState("");
+  const activityRef = useRef([]);  // same list, readable when the turn ends (kept on the answer)
   const [uploading, setUploading] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const [sessions, setSessions] = useState(() => {
@@ -178,25 +182,48 @@ export default function App() {
     }
   }, [sessionId, handleNewChat]);
 
+  // One handler for every live SSE event (send + resume)
+  const handleLiveEvent = useCallback((ev) => {
+    if (ev.type === "token") {
+      setDraft((d) => d + (ev.text || ""));
+      return;
+    }
+    // Keep the last label / screenshot when an event carries only one of them
+    setCurrentStage((prev) => ({ ...(prev || {}), ...ev, label: ev.label || prev?.label, image: ev.image || prev?.image }));
+    if (ev.kind === "tool" || ev.kind === "progress" || ev.kind === "narration") {
+      if (ev.kind === "tool") setDraft("");  // text so far was a lead-in to a tool call, not the answer
+      if (ev.kind === "tool" && ev.tool === "save_note") return;  // the 'Noted: ...' progress line says it better
+      setActivity((prev) => {
+        const last = prev[prev.length - 1];
+        if (last && last.label === ev.label) return prev;  // no duplicate lines
+        const next = [...prev, { id: prev.length, label: ev.label, kind: ev.kind }].slice(-40);
+        activityRef.current = next;
+        return next;
+      });
+    }
+  }, []);
+
+  const resetLive = () => { setActivity([]); setDraft(""); activityRef.current = []; };
+
   const handleSendMessage = async (text) => {
     if (!text.trim() || loading) return;
 
     const userMsg = { role: "user", content: text };
     setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
-    setCurrentStage({ stage: "routing", step: "1/3", label: "Routing · Analyzing query intent & scope..." });
+    setCurrentStage({ stage: "routing", step: "1/3", label: "Thinking..." });
+    resetLive();
 
     const controller = new AbortController();
     streamControllerRef.current = controller;
 
     try {
-      const res = await streamChatMessage(text, sessionId, (stage) => {
-        setCurrentStage(stage);
-      }, controller.signal);
+      const res = await streamChatMessage(text, sessionId, handleLiveEvent, controller.signal);
 
       const botMsg = {
         role: "assistant",
         payload: res,
+        activity: activityRef.current,  // shown collapsed above the answer ("Worked through 9 steps")
       };
 
       setMessages((prev) => [...prev, botMsg]);
@@ -227,6 +254,7 @@ export default function App() {
     } finally {
       setLoading(false);
       setCurrentStage(null);
+      resetLive();
       streamControllerRef.current = null;
     }
   };
@@ -234,7 +262,8 @@ export default function App() {
   const handleResume = async (action) => {
     if (loading) return;
     setLoading(true);
-    setCurrentStage({ stage: "executing", label: `Agent executing tool (Action: ${action})...` });
+    setCurrentStage({ stage: "executing", label: action === "approved" ? "Continuing..." : "Skipping that step..." });
+    resetLive();
 
     const controller = new AbortController();
     streamControllerRef.current = controller;
@@ -242,14 +271,14 @@ export default function App() {
     try {
       let finalRes = null;
       await resumeChat(sessionId, action, (payload) => {
-        if (payload.type === "stage") {
-          setCurrentStage(payload);
+        if (payload.type === "stage" || payload.type === "token") {
+          handleLiveEvent(payload);
         } else if (payload.type === "complete") {
           finalRes = payload.result;
         } else if (payload.type === "approval_needed") {
           finalRes = payload;
         }
-      });
+      }, controller.signal);
 
       if (finalRes) {
         setMessages((prev) => {
@@ -259,7 +288,7 @@ export default function App() {
           if (lastMsg && lastMsg.payload && lastMsg.payload.type === "approval_needed") {
             updated.pop();
           }
-          return [...updated, { role: "assistant", payload: finalRes }];
+          return [...updated, { role: "assistant", payload: finalRes, activity: activityRef.current }];
         });
       }
     } catch (err) {
@@ -274,6 +303,7 @@ export default function App() {
     } finally {
       setLoading(false);
       setCurrentStage(null);
+      resetLive();
       streamControllerRef.current = null;
     }
   };
@@ -345,6 +375,8 @@ export default function App() {
               onStop={handleStopAgent}
               loading={loading}
               currentStage={currentStage}
+              activity={activity}
+              draft={draft}
               onSelectCitation={setSelectedCitation}
               sessionId={sessionId}
             />

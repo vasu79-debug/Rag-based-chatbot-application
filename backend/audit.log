@@ -978,3 +978,129 @@
 [2026-11-16T16:00:06.586107] ACTION: MANUAL_KEY | DETAILS: Session: session_9jwnoma | user typed a key (content not logged)
 [2026-11-16T16:00:06.695108] ACTION: MANUAL_KEY | DETAILS: Session: session_9jwnoma | user typed a key (content not logged)
 [2026-11-16T16:00:08.902873] ACTION: MANUAL_CLICK | DETAILS: Session: session_9jwnoma | x=592, y=181
+2026-11-16T13:28:46.737308+00:00 | BROWSER_CLOSED | Session: session_8jhz6de
+[2026-11-16T18:59:55.203979] ACTION: SANDBOX_FALLBACK_LOCAL | DETAILS: Session: session_udcy86d | Docker browser unreachable, using local Chromium
+[2026-11-16T18:59:55.839759] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=21-11-2026 | Attempt: 1
+[2026-11-16T18:59:56.984067] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=21-11-2026 | Attempt: 2
+[2026-11-16T18:59:58.324885] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.redbus.in/ | Attempt: 1
+[2026-11-16T18:59:59.378853] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.redbus.in/ | Attempt: 2
+[2026-11-16T19:00:01.131235] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 1
+[2026-11-16T19:00:02.248778] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 2
+[2026-11-16T19:00:04.804440] ACTION: NAVIGATE | DETAILS: Session: session_udcy86d | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-16T19:00:11.742112] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 86 elements
+[2026-11-16T19:00:12.730252] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [37] a
+[2026-11-16T19:00:25.750564] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 336 elements
+[2026-11-16T19:00:27.009190] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [18] a
+[2026-11-16T19:00:35.628504] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 276 elements
+[2026-11-16T19:00:39.556455] ACTION: FIND_ON_PAGE | DETAILS: Session: session_udcy86d | 0 element hits
+[2026-11-16T19:00:40.857386] ACTION: FIND_ON_PAGE | DETAILS: Session: session_udcy86d | 0 element hits
+[2026-11-16T19:00:42.633425] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 276 elements
+[2026-11-16T19:00:44.110169] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [21] button
+[2026-11-16T19:00:50.032438] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 322 elements
+[2026-11-16T19:00:51.410715] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [59] button
+[2026-11-16T19:00:55.922660] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 323 elements
+[2026-11-16T19:00:57.515803] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [59] button
+[2026-11-16T19:01:01.026486] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 322 elements
+[2026-11-16T19:01:02.967350] ACTION: CLICK | DETAILS: Session: session_udcy86d | Element: [59] button
+[2026-11-16T19:01:06.666807] ACTION: EXTRACT | DETAILS: Session: session_udcy86d | 323 elements
+[2026-11-16T19:01:08.455752] ACTION: LOOP_REFUSED | DETAILS: Session: session_udcy86d | click [59]
+[2026-11-17T10:29:54.615665] ACTION: SANDBOX_FALLBACK_LOCAL | DETAILS: Session: session_u6tbkqx | Docker browser unreachable, using local Chromium
+[2026-11-17T10:29:55.606921] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=21-11-2026 | Attempt: 1
+[2026-11-17T10:29:56.851623] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=21-11-2026 | Attempt: 2
+[2026-11-17T10:29:58.083696] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.redbus.in/ | Attempt: 1
+[2026-11-17T10:29:59.134029] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.redbus.in/ | Attempt: 2
+[2026-11-17T10:30:01.271589] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 1
+[2026-11-17T10:30:02.486184] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 2
+[2026-11-17T10:30:05.249878] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T10:30:12.574551] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 86 elements
+[2026-11-17T10:30:13.652720] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/ | Attempt: 1
+[2026-11-17T10:30:20.409073] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:21.861805] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [5] text length 7
+[2026-11-17T10:30:26.652627] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:28.405883] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [6] text length 11
+[2026-11-17T10:30:32.555728] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:33.951307] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [7] text length 10
+[2026-11-17T10:30:37.017539] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 220 elements
+[2026-11-17T10:30:38.322672] ACTION: CLICK | DETAILS: Session: session_u6tbkqx | Element: [30] a
+[2026-11-17T10:30:40.884872] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:42.229846] ACTION: CLICK | DETAILS: Session: session_u6tbkqx | Element: [10] a
+[2026-11-17T10:30:44.786573] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:46.515849] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [5] text length 7
+[2026-11-17T10:30:49.800563] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:51.091983] ACTION: CLICK | DETAILS: Session: session_u6tbkqx | Element: [10] a
+[2026-11-17T10:30:53.241174] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:54.747960] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [5] text length 7
+[2026-11-17T10:30:57.795757] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:30:59.182497] ACTION: CLICK | DETAILS: Session: session_u6tbkqx | Element: [10] a
+[2026-11-17T10:31:01.826486] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:31:03.324961] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry?doj=2026-11-21 | Attempt: 1
+[2026-11-17T10:31:07.689035] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 86 elements
+[2026-11-17T10:31:09.174003] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T10:31:13.508114] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 86 elements
+[2026-11-17T10:31:14.751472] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/ | Attempt: 1
+[2026-11-17T10:31:20.967869] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:31:22.276791] ACTION: TYPE | DETAILS: Session: session_u6tbkqx | [5] text length 7
+[2026-11-17T10:31:28.199183] ACTION: EXTRACT | DETAILS: Session: session_u6tbkqx | 190 elements
+[2026-11-17T10:31:29.694130] ACTION: FIND_ON_PAGE | DETAILS: Session: session_u6tbkqx | 10 element hits
+[2026-11-17T10:31:31.072682] ACTION: NAVIGATE | DETAILS: Session: session_u6tbkqx | URL: https://www.abhibus.com/buses/335/Chennai-Pondicherry | Attempt: 1
+[2026-11-17T10:31:38.267903] ACTION: BROWSING_STOPPED | DETAILS: Session: session_u6tbkqx | the task has taken many steps | tool get_page_content
+[2026-11-17T10:46:42.089319] ACTION: NAVIGATE | DETAILS: Session: session_b6l5irk | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T10:47:01.414853] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 320 elements
+[2026-11-17T10:47:03.821380] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_b6l5irk | 1 items
+[2026-11-17T10:47:07.281088] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 320 elements
+[2026-11-17T10:47:08.796892] ACTION: FIND_ON_PAGE | DETAILS: Session: session_b6l5irk | 3 element hits
+[2026-11-17T10:47:10.647390] ACTION: SCROLL | DETAILS: Session: session_b6l5irk | down
+[2026-11-17T10:47:14.058033] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 320 elements
+[2026-11-17T10:47:15.344598] ACTION: FIND_ON_PAGE | DETAILS: Session: session_b6l5irk | 6 element hits
+[2026-11-17T10:47:16.953972] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [92] div
+[2026-11-17T10:47:35.571504] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_b6l5irk | 1 items
+[2026-11-17T10:47:38.086350] ACTION: NAVIGATE | DETAILS: Session: session_b6l5irk | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=21-Nov-2026&doj=21-Nov-2026 | Attempt: 1
+[2026-11-17T10:47:48.634207] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_b6l5irk | 1 items
+[2026-11-17T10:47:51.088118] ACTION: NAVIGATE | DETAILS: Session: session_b6l5irk | URL: https://www.redbus.in/search?fromCityName=Chennai&fromCityId=123&toCityName=Pondicherry&toCityId=233&onward=21-Nov-2026&srcCountry=IND&destCountry=IND&doj=21-Nov-2026 | Attempt: 1
+[2026-11-17T10:48:03.205465] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_b6l5irk | 0 items
+[2026-11-17T10:48:06.680784] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 124 elements
+[2026-11-17T10:48:08.144246] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [42] div
+[2026-11-17T10:48:14.101645] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_b6l5irk | 0 items
+[2026-11-17T10:48:17.012833] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 126 elements
+[2026-11-17T10:48:19.175074] ACTION: SCROLL | DETAILS: Session: session_b6l5irk | down
+[2026-11-17T10:48:22.001958] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 126 elements
+[2026-11-17T10:48:25.762633] ACTION: SCROLL | DETAILS: Session: session_b6l5irk | down
+[2026-11-17T10:48:29.592931] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 126 elements
+[2026-11-17T10:48:30.804204] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [69] button
+[2026-11-17T10:48:37.688786] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 126 elements
+[2026-11-17T10:48:39.124669] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [69] button
+[2026-11-17T10:48:44.031450] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [68] li
+[2026-11-17T10:48:49.042740] ACTION: FIND_ON_PAGE | DETAILS: Session: session_b6l5irk | 2 element hits
+[2026-11-17T10:48:50.427893] ACTION: CLICK | DETAILS: Session: session_b6l5irk | Element: [44] button
+[2026-11-17T10:48:57.243270] ACTION: EXTRACT | DETAILS: Session: session_b6l5irk | 126 elements
+[2026-11-17T10:48:58.590142] ACTION: LOOP_REFUSED | DETAILS: Session: session_b6l5irk | click [44]
+[2026-11-17T11:02:38.165656] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityName=Chennai&toCityName=Pondicherry&onward=18-Nov-2026 | Attempt: 1
+[2026-11-17T11:02:54.349299] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 308 elements
+[2026-11-17T11:02:57.379291] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_p6h4z3w | 1 items
+[2026-11-17T11:03:00.287140] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 308 elements
+[2026-11-17T11:03:00.776233] ACTION: SANDBOX_DISCONNECTED | DETAILS: Session: session_p6h4z3w
+[2026-11-17T11:03:03.179214] ACTION: SANDBOX_FALLBACK_LOCAL | DETAILS: Session: session_p6h4z3w | Docker browser unreachable, using local Chromium
+[2026-11-17T11:03:03.947029] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityId=123&fromCityName=Chennai&toCityId=233&toCityName=Pondicherry&onward=18-Nov-2026&doj=18-Nov-2026&ref=search | Attempt: 1
+[2026-11-17T11:03:05.080905] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry?fromCityId=123&fromCityName=Chennai&toCityId=233&toCityName=Pondicherry&onward=18-Nov-2026&doj=18-Nov-2026&ref=search | Attempt: 2
+[2026-11-17T11:03:06.646962] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T11:03:07.729599] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.redbus.in/bus-tickets/chennai-to-pondicherry | Attempt: 2
+[2026-11-17T11:03:10.513142] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 1
+[2026-11-17T11:03:12.445949] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.makemytrip.com/bus-tickets/chennai-pondicherry.html | Attempt: 2
+[2026-11-17T11:03:14.980595] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T11:03:22.814749] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 86 elements
+[2026-11-17T11:03:24.019192] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.abhibus.com/buses/23/Chennai-Pondicherry | Attempt: 1
+[2026-11-17T11:03:31.553157] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry?date=2026-11-18 | Attempt: 1
+[2026-11-17T11:03:37.001737] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.abhibus.com/bus-tickets/chennai-to-pondicherry | Attempt: 1
+[2026-11-17T11:03:42.886088] ACTION: FIND_ON_PAGE | DETAILS: Session: session_p6h4z3w | 15 element hits
+[2026-11-17T11:03:48.454830] ACTION: NAVIGATE | DETAILS: Session: session_p6h4z3w | URL: https://www.abhibus.com/buses/335/Chennai-Pondicherry | Attempt: 1
+[2026-11-17T11:03:57.015187] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_p6h4z3w | 1 items
+[2026-11-17T11:04:00.799078] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 336 elements
+[2026-11-17T11:04:03.660327] ACTION: SCROLL | DETAILS: Session: session_p6h4z3w | down
+[2026-11-17T11:04:07.692710] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 336 elements
+[2026-11-17T11:04:09.343212] ACTION: SCROLL | DETAILS: Session: session_p6h4z3w | down
+[2026-11-17T11:04:12.208554] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 336 elements
+[2026-11-17T11:04:14.327145] ACTION: SCROLL | DETAILS: Session: session_p6h4z3w | down
+[2026-11-17T11:04:17.736561] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 336 elements
+[2026-11-17T11:04:20.510690] ACTION: EXTRACT_LISTINGS | DETAILS: Session: session_p6h4z3w | 1 items
+[2026-11-17T11:04:21.841016] ACTION: EXTRACT | DETAILS: Session: session_p6h4z3w | 336 elements
+[2026-11-17T11:04:24.764515] ACTION: FIND_ON_PAGE | DETAILS: Session: session_p6h4z3w | 10 element hits

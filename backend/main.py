@@ -78,15 +78,31 @@ def load_mcp_servers():
     ]
 
 
+def _expand_secrets(text: str) -> str:
+    """Replace ${NAME} placeholders (e.g. ?tavilyApiKey=${TAVILY_API_KEY}) with values from the
+    environment or backend/.env, so saved MCP server URLs never contain the secret itself."""
+    from dotenv import dotenv_values
+    env_file = dotenv_values(os.path.join(os.path.dirname(__file__), ".env"))
+
+    def sub(m):
+        name = m.group(1)
+        value = os.environ.get(name) or env_file.get(name)
+        if not value:
+            raise ValueError(f"Environment variable {name} is not set (needed by an MCP server URL).")
+        return value
+    return re.sub(r"\$\{([A-Z0-9_]+)\}", sub, text)
+
+
 async def mcp_connection_worker(url: str, ready_event: asyncio.Event):
     """Background task to keep the MCP session alive in its own Task context."""
     try:
         async with AsyncExitStack() as stack:
-            if url.strip().startswith("{"):
-                config = json.loads(url)
+            real = _expand_secrets(url)  # the placeholder form stays the key in mcp_state / mcp_servers.json
+            if real.strip().startswith("{"):
+                config = json.loads(real)
                 adapter = MCPAdapter(config)
             else:
-                adapter = MCPAdapter(url)
+                adapter = MCPAdapter(real)
             await stack.enter_async_context(adapter)
             
             mcp_state["connections"][url] = {
@@ -192,9 +208,8 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    # Explicit origins only; regex allows ngrok and cloudflare tunnels cleanly
-    allow_origins=settings.cors_origins_list,
-    allow_origin_regex=r"https://.*\.ngrok-free\.app|https://.*\.ngrok\.io|https://.*\.trycloudflare\.com",
+    allow_origins=["*"],
+    allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -353,9 +368,13 @@ async def chat_stream_endpoint(request: ChatRequest):
                 if event["type"] == "stage":
                     # Send live tool/reasoning updates (image is the latest sandbox
                     # screenshot, if a browser tool was involved in this step)
-                    yield f"data: {json.dumps({'type': 'stage', 'stage': 'reasoning', 'label': event['label'], 'image': event.get('image')})}\n\n"
+                    yield _sse_stage(event)
                     await asyncio.sleep(0.01)
-                
+
+                elif event["type"] == "token":
+                    # Live answer text as the model writes it
+                    yield f"data: {json.dumps({'type': 'token', 'text': event['text']})}\n\n"
+
                 elif event["type"] == "complete":
                     final_message = event["final_message"]
                     final_out = {
@@ -389,6 +408,13 @@ async def chat_stream_endpoint(request: ChatRequest):
         },
     )
 
+def _sse_stage(event: dict) -> str:
+    """Live activity event: label (friendly text), kind (tool/progress/narration/observe), tool name, screenshot."""
+    payload = {"type": "stage", "stage": "reasoning", "label": event.get("label", ""),
+               "kind": event.get("kind"), "tool": event.get("tool"), "image": event.get("image")}
+    return f"data: {json.dumps(payload)}\n\n"
+
+
 @app.post("/api/chat/resume")
 async def chat_resume_endpoint(request: ResumeRequest):
     """
@@ -402,8 +428,13 @@ async def chat_resume_endpoint(request: ResumeRequest):
         try:
             async for event in mcp_graph_app.aresume(session_id, action):
                 if event["type"] == "stage":
-                    yield f"data: {json.dumps({'type': 'stage', 'stage': 'reasoning', 'label': event['label'], 'image': event.get('image')})}\n\n"
+                    yield _sse_stage(event)
                     await asyncio.sleep(0.01)
+                elif event["type"] == "token":
+                    yield f"data: {json.dumps({'type': 'token', 'text': event['text']})}\n\n"
+                elif event["type"] == "approval_needed":
+                    # A second gated action after resuming needs its own approval card
+                    yield f"data: {json.dumps({'type': 'approval_needed', 'data': event['data'], 'image': event.get('image')})}\n\n"
                 elif event["type"] == "complete":
                     final_message = event["final_message"]
                     final_out = {
@@ -642,6 +673,7 @@ async def sandbox_resume_control(session_id: str):
 
 
 @app.websocket("/ws/sandbox/{session_id}")
+@app.websocket("/demo7b/ws/sandbox/{session_id}")
 async def sandbox_live_feed(websocket: WebSocket, session_id: str):
     """
     Live view for the "sandbox window": streams the agent's headless browser
@@ -657,8 +689,8 @@ async def sandbox_live_feed(websocket: WebSocket, session_id: str):
             image = await get_latest_screenshot_base64(session_id)
             url = await get_current_url(session_id)
             control = get_manual_control_info(session_id)
-            # Only mark sandbox active if a real webpage is loaded (not empty or about:blank)
-            has_real_page = bool(image is not None and url and url != "about:blank")
+            # Active as soon as the browser is directed to a real webpage
+            has_real_page = bool(url and url != "about:blank")
             await websocket.send_json({
                 "type": "frame",
                 "active": has_real_page,
@@ -668,7 +700,7 @@ async def sandbox_live_feed(websocket: WebSocket, session_id: str):
                 "manual_control_reason": control["reason"] if has_real_page else "",
                 "manual_control_details": control["details"] if has_real_page else "",
             })
-            await asyncio.sleep(0.10)
+            await asyncio.sleep(0.08)
     except WebSocketDisconnect:
         pass
     except Exception as e:

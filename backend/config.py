@@ -45,10 +45,17 @@ class Settings(BaseSettings):
     EVIDENCE_RETENTION_HOURS: int = 24
     # browser-use 1.x sub-agent runs model-written Python as this server's OS user.
     # Keep OFF unless the backend runs in a locked-down container without secrets on disk.
-    # Max browser tool calls per user message (browser_use_task counts as 5). Keeps the agent
-    # well below LangGraph's recursion_limit so it can stop and summarize instead of failing.
-    BROWSER_ACTION_BUDGET: int = 25
-    ENABLE_BROWSER_USE_TASK: bool = True
+    # Progress-based browsing: the agent keeps going while it finds NEW information and stops
+    # only after BROWSER_STALL_LIMIT actions without progress, or at the safety caps below.
+    BROWSER_STALL_LIMIT: int = 6
+    BROWSER_MAX_ACTIONS: int = 35       # hard safety cap per user message (browser_use_task = 5)
+    BROWSER_MAX_SECONDS: int = 300      # hard time cap per user message
+    # Context compaction: keep this many recent tool steps verbatim; older ones become a summary.
+    CONTEXT_KEEP_STEPS: int = 6
+    BROWSER_ACTION_BUDGET: int = 0      # deprecated (replaced by the settings above)
+    # Block ads / trackers / analytics requests inside the sandbox browser (faster pages, less noise)
+    BLOCK_TRACKERS: bool = True
+    ENABLE_BROWSER_USE_TASK: bool = False
     BROWSER_USE_MODEL: str = "deepseek-flash"
     BROWSER_USE_TIMEOUT_SECONDS: int = 180
     # MCP servers: only http(s) URLs by default. JSON configs can start local

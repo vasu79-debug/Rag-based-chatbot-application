@@ -215,8 +215,8 @@ class Run:
             kind = ev.get("type")
             if kind == "stage":
                 label = ev.get("label", "")
-                if label.startswith("Selecting Tool: "):
-                    tool = label.split(": ", 1)[1].strip()
+                tool = ev.get("tool") or (label.split(": ", 1)[1].strip() if label.startswith("Selecting Tool: ") else "")
+                if tool:
                     r["tools"].append(tool)
                     if tool == "request_human_action" and not r["takeover"]:
                         r["takeover"] = True

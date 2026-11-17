@@ -62,7 +62,8 @@ export async function streamChatMessage(question, session_id = "default_session"
         if (trimmed.startsWith("data: ")) {
           try {
             const payload = JSON.parse(trimmed.slice(6));
-            if (payload.type === "stage" && onStage) {
+            if ((payload.type === "stage" || payload.type === "token") && onStage) {
+              // stage = live activity (tool / progress / narration), token = answer text as it is written
               onStage(payload);
             } else if (payload.type === "approval_needed") {
               if (onStage) onStage({ stage: "paused", label: "Agent paused for approval." });
@@ -209,20 +210,28 @@ export async function resumeChat(sessionId, action, onChunk, signal) {
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
+  let buffer = "";  // SSE events (with screenshots) can be split across network chunks
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    const chunk = decoder.decode(value, { stream: true });
-    const lines = chunk.split("\n");
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
 
-    for (let line of lines) {
+    for (const line of lines) {
       if (line.startsWith("data: ")) {
         try {
-          const data = JSON.parse(line.replace("data: ", ""));
+          const data = JSON.parse(line.slice(6));
+          if (data.type === "stopped") {
+            const stoppedErr = new Error("Stopped by user");
+            stoppedErr.name = "AbortError";
+            throw stoppedErr;
+          }
           onChunk(data);
         } catch (e) {
+          if (e.name === "AbortError") throw e;
           console.error("Error parsing resume SSE chunk:", e);
         }
       }

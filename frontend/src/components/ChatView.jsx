@@ -10,7 +10,28 @@ const SUGGESTIONS = [
   { title: "Trains and timings", sub: "Morning trains Chennai to Puducherry", text: "Is there a morning train from Chennai to Puducherry? Give train names and timings." },
 ];
 
-export default function ChatView({ messages, onSendMessage, onResume, onStop, loading, currentStage, onSelectCitation, sessionId }) {
+function ActivityList({ items, live }) {
+  if (!items || items.length === 0) return null;
+  const shown = live ? items.slice(-6) : items;
+  return (
+    <ul className={`activity-list ${live ? "live" : ""}`}>
+      {live && items.length > shown.length && (
+        <li className="activity-item more">{items.length - shown.length} earlier step{items.length - shown.length > 1 ? "s" : ""}</li>
+      )}
+      {shown.map((it, i) => {
+        const active = live && i === shown.length - 1 && it.kind === "tool";
+        return (
+          <li key={it.id} className={`activity-item ${it.kind} ${active ? "active" : "done"}`}>
+            <span className="activity-dot" aria-hidden="true" />
+            <span className="activity-label">{it.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function ChatView({ messages, onSendMessage, onResume, onStop, loading, currentStage, activity = [], draft = "", onSelectCitation, sessionId }) {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef(null);
 
@@ -20,7 +41,7 @@ export default function ChatView({ messages, onSendMessage, onResume, onStop, lo
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, loading, currentStage]);
+  }, [messages, loading, currentStage, activity.length, draft.length > 0]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -135,6 +156,12 @@ export default function ChatView({ messages, onSendMessage, onResume, onStop, lo
                   </svg>
                 </div>
                 <div className="bot-response-container">
+                  {msg.activity && msg.activity.length > 0 && (
+                    <details className="activity-summary">
+                      <summary>Worked through {msg.activity.length} step{msg.activity.length > 1 ? "s" : ""}</summary>
+                      <ActivityList items={msg.activity} live={false} />
+                    </details>
+                  )}
                   <div className="knowledge-card unified">
                     {citations && citations.length > 0 && (
                       <div className="card-header unified">
@@ -189,9 +216,16 @@ export default function ChatView({ messages, onSendMessage, onResume, onStop, lo
                 </svg>
               </span>
               <span className="chatgpt-status-text">
-                {currentStage?.label || "Planning your trip..."}
+                {draft ? "Writing the answer..." : (currentStage?.label || "Thinking...")}
               </span>
             </div>
+            <ActivityList items={activity} live />
+            {draft && (
+              <div className="draft-bubble markdown-body" aria-live="polite">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{draft}</ReactMarkdown>
+                <span className="draft-caret" aria-hidden="true" />
+              </div>
+            )}
             <div className="sandbox-slot">
               <InlineSandbox sessionId={sessionId} active={loading} onStop={onStop} />
             </div>

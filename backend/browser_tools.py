@@ -56,8 +56,8 @@ os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
 # Observation budgets (characters). The graph keeps the latest observation
 # at up to ~8,000 chars (see graph/mcp_graph.py _prepare_agent_prompt).
-ELEMENTS_CHAR_BUDGET = 5000
-TEXT_CHAR_BUDGET = 1500
+ELEMENTS_CHAR_BUDGET = 3000   # was 5000; find_on_page / extract_listings cover the rest
+TEXT_CHAR_BUDGET = 900        # was 1500
 MAX_ELEMENTS = 400
 
 # --- Per-session sandbox state -------------------------------------------------
@@ -260,8 +260,14 @@ async def get_page(session_id: Optional[str] = None) -> Optional[Page]:
 
 
 async def get_current_url(session_id: Optional[str] = None) -> Optional[str]:
-    page = await get_page(session_id)
-    return page.url if page else None
+    sid = session_id or _current_session_id.get()
+    sess = _sessions.get(sid)
+    page = await get_page(sid)
+    if page and not page.is_closed():
+        u = page.url
+        if u and u != "about:blank":
+            return u
+    return sess.get("target_url") if sess else None
 
 
 async def close_browser(session_id: Optional[str] = None) -> None:
@@ -329,33 +335,43 @@ def is_killed(session_id: str) -> bool:
     return session_id in _killed_sessions
 
 
-# --- Per-turn action budget -------------------------------------------------
-# A ReAct turn is capped by LangGraph's recursion_limit (80 graph steps ~= 39 tool
-# calls). Without a budget the agent burns all of them and LangGraph answers
-# "Sorry, need more steps to process this request." With a budget the tools tell
-# the model to stop and summarize well before that hard limit.
-BROWSER_ACTION_BUDGET = int(getattr(settings, "BROWSER_ACTION_BUDGET", 25) or 25)
+# --- Per-turn browsing governor (progress-based) ----------------------------
+# Production agents don't stop after a fixed number of steps. The agent keeps
+# browsing while it finds NEW information (new page, new results, new notes) and
+# is stopped only when it stalls (no progress for BROWSER_STALL_LIMIT actions),
+# or hits a generous safety cap on actions / time. The stop message tells the
+# model to answer naturally - users never see budgets or "type continue".
+BROWSER_MAX_ACTIONS = int(getattr(settings, "BROWSER_MAX_ACTIONS", 35) or 35)
+BROWSER_STALL_LIMIT = int(getattr(settings, "BROWSER_STALL_LIMIT", 6) or 6)
+BROWSER_MAX_SECONDS = int(getattr(settings, "BROWSER_MAX_SECONDS", 300) or 300)
+BROWSER_ACTION_BUDGET = BROWSER_MAX_ACTIONS  # backwards-compatible name used by the graph
 TOOL_COSTS = {"browser_use_task": 5}
 FREE_TOOLS = {"request_human_action", "save_note"}
 _turn_state: Dict[str, dict] = {}
-_notes: Dict[str, list] = {}   # session -> findings the agent saved (survive snapshot trimming)
+_notes: Dict[str, list] = {}   # session -> findings the agent saved (survive context compaction)
 MAX_NOTES = 30
 
 
+def _new_turn_state() -> dict:
+    return {"actions": 0, "navigations": {}, "refusals": 0, "since_progress": 0, "started": time.time(),
+            "urls": set(), "pages": set(), "names": set(), "queries": set(), "scroll": {}, "events": [],
+            "stop_reason": ""}
+
+
 def _turn(sid: str) -> dict:
-    return _turn_state.setdefault(sid, {"actions": 0, "navigations": {}, "refusals": 0})
+    return _turn_state.setdefault(sid, _new_turn_state())
 
 
 def begin_turn(session_id: str, keep_notes: bool = False) -> None:
-    """Call once per NEW user message (not on approval-resume): resets budget and repeat-URL tracking.
-    Notes are kept when the user says 'continue', so earlier findings are not lost."""
-    _turn_state[session_id] = {"actions": 0, "navigations": {}, "refusals": 0}
+    """Call once per NEW user message (not on approval-resume). Notes survive short follow-ups
+    such as 'yes' / 'continue' / 'go ahead', so earlier findings are not lost."""
+    _turn_state[session_id] = _new_turn_state()
     if not keep_notes:
         _notes.pop(session_id, None)
 
 
 def budget_refusals(session_id: str) -> int:
-    """How many browser calls were refused after the budget ran out (the agent should have stopped)."""
+    """How many browser calls arrived after the agent was told to stop (the graph ends the loop at 2)."""
     return _turn(session_id)["refusals"]
 
 
@@ -364,14 +380,99 @@ def get_notes(session_id: str) -> list:
 
 
 def budget_status(session_id: str) -> tuple[int, int]:
-    return _turn(session_id)["actions"], BROWSER_ACTION_BUDGET
+    return _turn(session_id)["actions"], BROWSER_MAX_ACTIONS
 
 
-BUDGET_EXHAUSTED_MESSAGE = (
-    "STEP BUDGET REACHED ({used}/{budget} browser actions for this message). Do NOT call any more browser tools. "
-    "Reply to the user now with: (1) what you found so far (hotel names, prices, ratings, cancellation policy, "
-    "page links), (2) what is still left to do, and (3) tell them they can reply 'continue' to carry on."
+def pop_progress_events(session_id: str) -> list:
+    """Human-readable progress lines for the live activity feed ('Found 12 results on booking.com')."""
+    st = _turn(session_id)
+    events, st["events"] = st["events"], []
+    return events
+
+
+STOP_MESSAGE = (
+    "STOP BROWSING NOW ({reason}). Do not call any more browser tools. Write your final answer to the user "
+    "from your notes and what you have seen: give the results you have; if something could not be checked "
+    "(a site did not load, a filter could not be applied), say so plainly in one sentence and offer to check it "
+    "next. Never mention budgets, steps or internal limits, and never ask the user to type 'continue'."
 )
+
+
+def _host_of(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").replace("www.", "")
+    except Exception:
+        return ""
+
+
+def _measure_progress(st: dict, name: str, kwargs: dict, result: str) -> tuple[bool, Optional[str]]:
+    """Did this tool call bring NEW information? Returns (progress, activity label or None)."""
+    text = str(result or "")
+    if text.startswith(("Refused", "Error", "Failed", "Navigation Blocked", "Blocked", "Action blocked", "STOP")):
+        return False, None
+    if name == "navigate":
+        m = re.search(r"Navigated to (\S+)", text)
+        url = m.group(1) if m else kwargs.get("url", "")
+        key = url.split("#")[0]
+        if key in st["urls"]:
+            return False, None
+        st["urls"].add(key)
+        return True, None   # the live feed already shows "Opening <site>" for this call
+    if name == "get_page_content":
+        url = (re.search(r"URL: (\S+)", text) or [None, ""])[1]
+        title = (re.search(r"TITLE: (.*)", text) or [None, ""])[1].strip()
+        key = f"{url}|{title}|{len(text) // 400}"
+        if key in st["pages"]:
+            return False, None
+        st["pages"].add(key)
+        return True, f"Reading {title[:60] or _host_of(url)}"
+    if name == "extract_listings":
+        names = [n.strip() for n in re.findall(r"^\d+\. ([^|\n]+)", text, re.M)]
+        new = [n for n in names if n not in st["names"]]
+        st["names"].update(names)
+        url = (re.search(r'url="([^"]+)"', text) or [None, ""])[1]
+        return (bool(new), f"Found {len(names)} results on {_host_of(url)}" if new else None)
+    if name == "find_on_page":
+        q = (kwargs.get("query") or "").lower().strip()
+        if "No matches for" not in text and q not in st["queries"]:
+            st["queries"].add(q)
+            return True, f"Found “{q[:40]}” on the page"
+        return False, None
+    if name == "scroll":
+        m = re.search(r"viewed (\d+)%", text)
+        pct = int(m.group(1)) if m else 0
+        url_key = "current"
+        if pct > st["scroll"].get(url_key, 0):
+            st["scroll"][url_key] = pct
+            return True, None
+        return False, None
+    if name in ("click", "press_key", "go_back", "select_option", "type_text"):
+        m = re.search(r"Page navigated to (\S+)", text) or re.search(r"Went back to (\S+)", text)
+        if m:
+            key = m.group(1).split("#")[0]
+            new = key not in st["urls"]
+            st["urls"].add(key)
+            return True, (f"Opened {_host_of(key)}" if new else None)
+        if "NEW TAB" in text:
+            return True, "Opened a new tab"
+        if "content changed" in text or "title changed" in text or text.startswith(("Typed", "Selected")):
+            return True, None
+        return False, None
+    if name == "save_note":
+        return (text.startswith("Saved note"), f"Noted: {(kwargs.get('note') or '')[:70]}")
+    if name in ("request_human_action", "browser_use_task"):
+        return True, None
+    return False, None
+
+
+def _stop_reason(st: dict) -> Optional[str]:
+    if st["since_progress"] >= BROWSER_STALL_LIMIT:
+        return f"no new information in the last {BROWSER_STALL_LIMIT} actions"
+    if st["actions"] >= BROWSER_MAX_ACTIONS:
+        return "the task has taken many steps"
+    if time.time() - st["started"] > BROWSER_MAX_SECONDS:
+        return "the task has taken a long time"
+    return None
 
 
 _session_locks: Dict[str, asyncio.Lock] = {}
@@ -385,7 +486,7 @@ def _session_lock(sid: str) -> asyncio.Lock:
 
 
 def _budgeted(t):
-    """Wrap a browser tool so every call spends from the per-turn budget."""
+    """Wrap a browser tool with the progress-based governor (and per-session serialization)."""
     from langchain_core.tools import StructuredTool
     original = t.coroutine
     cost = TOOL_COSTS.get(t.name, 1)
@@ -399,18 +500,25 @@ def _budgeted(t):
 
     async def _run(sid, kwargs):
         state = _turn(sid)
-        if t.name not in FREE_TOOLS and state["actions"] >= BROWSER_ACTION_BUDGET:
-            state["refusals"] += 1
-            log_audit("BUDGET_EXHAUSTED", f"Session: {sid} | tool {t.name}")
-            return BUDGET_EXHAUSTED_MESSAGE.format(used=state["actions"], budget=BROWSER_ACTION_BUDGET)
-        result = await original(**kwargs)   # an approval interrupt propagates before we charge
+        if t.name not in FREE_TOOLS:
+            reason = state["stop_reason"] or _stop_reason(state)
+            if reason:
+                state["stop_reason"] = reason
+                state["refusals"] += 1
+                log_audit("BROWSING_STOPPED", f"Session: {sid} | {reason} | tool {t.name}")
+                return STOP_MESSAGE.format(reason=reason)
+        result = await original(**kwargs)   # an approval interrupt propagates before we count anything
+        progress, label = _measure_progress(state, t.name, kwargs, result)
+        if label:
+            state["events"].append(label)
         if t.name not in FREE_TOOLS:
             state["actions"] += cost
-            left = BROWSER_ACTION_BUDGET - state["actions"]
-            if 0 < left <= 5:
-                result = f"{result}\n[Budget: {left} browser actions left for this message - start wrapping up.]"
-            elif left <= 0:
-                result = f"{result}\n[Budget used up - your next reply must be the final answer to the user.]"
+        if progress:
+            state["since_progress"] = 0
+        elif t.name not in FREE_TOOLS:
+            state["since_progress"] += 1
+            if state["since_progress"] == BROWSER_STALL_LIMIT - 2:
+                result = f"{result}\n[Note: no new information in the last few actions - change approach or prepare to answer.]"
         return result
 
     return StructuredTool.from_function(coroutine=wrapped, name=t.name, description=t.description,
@@ -556,6 +664,25 @@ async def _host_resolves_internal(host: str) -> bool:
     return internal
 
 
+# Ads, trackers and analytics: blocked for sub-resources. They slow pages down (Booking/Agoda load
+# dozens of them), add noise to the page and are never needed by the agent.
+TRACKER_DOMAINS = (
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+    "googletagservices.com", "adtrafficquality.google", "adservice.google.com", "criteo.com", "criteo.net",
+    "taboola.com", "outbrain.com", "analytics.tiktok.com", "bat.bing.com", "connect.facebook.net",
+    "facebook.com/tr", "hotjar.com", "scorecardresearch.com", "1rx.io", "unrulymedia.com", "media.net",
+    "adnxs.com", "rubiconproject.com", "pubmatic.com", "amazon-adsystem.com", "casalemedia.com",
+    "openx.net", "quantserve.com", "moatads.com", "clarity.ms", "segment.io", "mixpanel.com",
+)
+
+
+def _is_tracker(url: str, host: str) -> bool:
+    if not getattr(settings, "BLOCK_TRACKERS", True):
+        return False
+    target = host + urlparse(url).path
+    return any(host == d or host.endswith("." + d) or target.startswith(d) for d in TRACKER_DOMAINS)
+
+
 async def _network_guard(route, request) -> None:
     """Runs for every request the sandboxed page makes."""
     url = request.url
@@ -566,6 +693,8 @@ async def _network_guard(route, request) -> None:
         if scheme not in ("http", "https", "ws", "wss"):
             return await route.abort("blockedbyclient")
         host = (urlparse(url).hostname or "").lower()
+        if not request.is_navigation_request() and _is_tracker(url, host):
+            return await route.abort("blockedbyclient")
         if await _host_resolves_internal(host):
             log_audit("NETWORK_BLOCKED_INTERNAL", f"URL host: {host}")
             return await route.abort("blockedbyclient")
@@ -673,10 +802,15 @@ async def check_semantic_guard(url: str, user_intent: str) -> tuple[bool, str]:
 # =============================================================================
 RISKY_ACTION_RE = re.compile(
     r"\b(buy|purchase|pay|payment|place order|order now|confirm payment|complete (?:purchase|order|payment)|"
-    r"finish payment|donate|send money|transfer|delete account|remove account)\b",
+    r"finish payment|donate|send money|transfer|delete account|remove account|"
+    # Final booking commit. On "no prepayment / pay at property" hotels this button confirms a REAL
+    # reservation without any payment screen, so it must always need the user's approval.
+    # ("Reserve" / "I'll reserve" stay ungated: they only open the guest-details form.)
+    r"complete (?:my |your )?(?:booking|reservation)|confirm (?:my |your |the )?(?:booking|reservation)|"
+    r"confirm and book|book and pay|finish (?:booking|reservation)|request to book)\b",
     re.IGNORECASE,
 )
-EXACT_RISKY_LABELS = {"pay now", "complete payment", "place order", "book with payment"}
+EXACT_RISKY_LABELS = {"pay now", "complete payment", "place order", "book with payment", "complete booking", "confirm booking"}
 SENSITIVE_FIELD_RE = re.compile(
     r"(password|passwd|passcode|\bpin\b|otp|one-time-code|\bcc-|card|cvv|cvc|csc|expir|\bupi\b|iban|"
     r"account.?number|routing|\bssn\b|aadhaar|pan.?number|current-password|new-password)",
@@ -890,15 +1024,23 @@ async def _capture(sid: str, page: Page, fmt: str = "jpeg", quality: int = 40) -
         params = {"format": fmt}
         if fmt == "jpeg":
             params["quality"] = quality
-        res = await asyncio.wait_for(cdp.send("Page.captureScreenshot", params), timeout=5)
-        return res.get("data")
+        res = await asyncio.wait_for(cdp.send("Page.captureScreenshot", params), timeout=3)
+        data = res.get("data")
+        if data and sess is not None:
+            sess["last_screenshot"] = data
+        return data
     except Exception:
         if sess is not None:
             sess["cdp"] = None
         try:
-            raw = await page.screenshot(type=fmt, quality=quality if fmt == "jpeg" else None, timeout=5000)
-            return base64.b64encode(raw).decode("utf-8")
+            raw = await page.screenshot(type=fmt, quality=quality if fmt == "jpeg" else None, timeout=3000)
+            data = base64.b64encode(raw).decode("utf-8")
+            if data and sess is not None:
+                sess["last_screenshot"] = data
+            return data
         except Exception as e:
+            if sess and sess.get("last_screenshot"):
+                return sess["last_screenshot"]
             logger.warning(f"Screenshot failed: {str(e).splitlines()[0][:120]}")
             return None
 
@@ -1258,6 +1400,7 @@ async def navigate(url: str) -> str:
     if not page:
         page = await init_browser(sid)
     sess = _sessions[sid]
+    sess["target_url"] = url
     if sess.get("manual_control"):
         return "Error: The user is currently controlling the browser. Wait for them to hand control back."
 
@@ -1356,6 +1499,17 @@ async def find_on_page(query: str) -> str:
     words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 1]
     if not words:
         return "Error: give one or more words to search for."
+    sess = _sessions.get(sid) or {}
+    signature = f"find:{urlparse(page.url).path}:{' '.join(sorted(set(words)))}"
+    looped = _loop_guard(sess, signature)
+    if looped:
+        log_audit("LOOP_REFUSED", f"Session: {sid} | find_on_page")
+        return looped
+    _remember(sess, signature, False)
+    finds_here = sum(1 for sig, _ in sess.get("recent_actions", []) if sig.startswith(f"find:{urlparse(page.url).path}:"))
+    if finds_here > 6:
+        return ("Refused: you have searched this page many times. Use extract_listings() to get all results at once, "
+                "or answer with what you have.")
 
     def score(s: str) -> int:
         s = (s or "").lower()
@@ -1392,6 +1546,103 @@ async def find_on_page(query: str) -> str:
         "\n".join(_format_element(e) for e in el_hits) or "(none)"
     ) + "\n--- TEXT ---\n" + ("\n".join(txt_hits) or "(none)")
     return _wrap_untrusted(snap["url"], body)
+
+
+_LISTINGS_JS = """
+(maxItems) => {
+  const clean = s => (s || '').replace(/\\s+/g, ' ').trim();
+  const PRICE = /(₹|Rs\\.?|INR|US\\$|\\$|€|£)\\s?\\d[\\d,]*(\\.\\d+)?/;
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // 1. every text node that contains a price
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const priceEls = new Set();
+  while (walker.nextNode()) {
+    const t = walker.currentNode.nodeValue;
+    if (t && PRICE.test(t) && walker.currentNode.parentElement) priceEls.add(walker.currentNode.parentElement);
+  }
+  // 2. climb to the smallest ancestor that looks like a result card (has a named link, not the whole page)
+  const cards = [];
+  const seen = new Set();
+  for (const el of priceEls) {
+    let n = el, card = null;
+    for (let depth = 0; n && n !== document.body && depth < 12; depth++, n = n.parentElement) {
+      const len = clean(n.innerText).length;
+      if (len > 2500) break;
+      const link = [...n.querySelectorAll('a[href]')].find(a => clean(a.innerText).length > 3);
+      if (link && len > 40) { card = n; break; }
+    }
+    if (!card || seen.has(card) || !visible(card)) continue;
+    // skip a card that is inside an already-collected card (or contains one)
+    if (cards.some(c => c.contains(card) || card.contains(c))) continue;
+    seen.add(card); cards.push(card);
+    if (cards.length >= maxItems) break;
+  }
+  cards.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+  return cards.map(c => {
+    const text = clean(c.innerText);
+    const heading = c.querySelector('h1,h2,h3,h4,[data-testid*=title],[class*=title],[class*=name]');
+    const links = [...c.querySelectorAll('a[href]')];
+    const named = links.find(a => clean(a.innerText).length > 3) || links[0];
+    const name = clean((heading && heading.innerText) || (named && named.innerText) || '').slice(0, 90);
+    const prices = (text.match(new RegExp(PRICE.source, 'g')) || []).slice(0, 3);
+    const rating = (text.match(/(?:scored|rating|review score)?\\s*(\\d(?:\\.\\d)?)\\s*(?:\\/\\s*(?:10|5)|out of (?:10|5))/i) ||
+                    text.match(/\\b(10|[1-9](?:\\.\\d)?)\\b(?=\\s*(?:wonderful|excellent|very good|good|superb|fabulous|exceptional|review))/i) || [])[1] || '';
+    const dist = (text.match(/\\d+(?:\\.\\d+)?\\s?km(?: from (?:the )?(?:city )?(?:centre|center|downtown|beach|station|airport))?/i) || [])[0] || '';
+    const freeCancel = /free cancellation/i.test(text);
+    const noPrepay = /no prepayment|pay at (?:the )?property/i.test(text);
+    let href = '';
+    try { const u = new URL(named ? named.href : '', location.href); href = u.origin + u.pathname; } catch (e) {}
+    const idx = named ? named.getAttribute('data-agent-idx') : null;
+    return {idx, name, prices, rating, dist, freeCancel, noPrepay, href};
+  });
+}
+"""
+
+
+@tool
+async def extract_listings(max_items: int = 15) -> str:
+    """
+    Read ALL result cards on the current page at once (hotels, rooms, flights): name, price(s), rating,
+    distance, free cancellation, link, and the element number to click. Use this on a search-results page
+    INSTEAD of many find_on_page / scroll calls. Scrolls the page once to load lazy results.
+    """
+    sid = _current_session_id.get()
+    if is_killed(sid):
+        return KILLED_MESSAGE
+    page = await get_page(sid)
+    if not page:
+        return "Error: No open browser page. Call navigate(url) first."
+    try:
+        # load lazy content, then come back to the top
+        await page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+        await asyncio.sleep(1.2)
+        await page.evaluate("() => window.scrollTo(0, 0)")
+        await _snapshot(page)  # assigns element numbers so cards can be clicked by index
+        items = await page.evaluate(_LISTINGS_JS, max(1, min(int(max_items), 30)))
+    except Exception as e:
+        return f"Failed to extract listings: {str(e)[:200]}"
+    log_audit("EXTRACT_LISTINGS", f"Session: {sid} | {len(items)} items")
+    if not items:
+        return _wrap_untrusted(page.url, "No priced result cards found on this page. Use get_page_content to see what is shown.")
+    lines = []
+    for n, it in enumerate(items, 1):
+        bits = [f"{n}. {it['name'] or '(no name)'}"]
+        if it.get("idx") is not None:
+            bits.append(f"click(index={it['idx']})")
+        if it["prices"]:
+            bits.append("price: " + " / ".join(it["prices"]))
+        if it["rating"]:
+            bits.append(f"rating {it['rating']}")
+        if it["dist"]:
+            bits.append(it["dist"])
+        if it["freeCancel"]:
+            bits.append("free cancellation")
+        if it["noPrepay"]:
+            bits.append("no prepayment")
+        if it["href"]:
+            bits.append(it["href"][:120])
+        lines.append(" | ".join(bits))
+    return _wrap_untrusted(page.url, f"{len(items)} result cards (prices as shown on the page):\n" + "\n".join(lines))
 
 
 @tool
@@ -1753,10 +2004,10 @@ async def save_note(note: str) -> str:
     return f"Saved note #{len(notes)}."
 
 
-_CORE_TOOLS = [navigate, get_page_content, find_on_page, click, type_text, select_option,
+_CORE_TOOLS = [navigate, get_page_content, find_on_page, extract_listings, click, type_text, select_option,
                press_key, scroll, go_back, save_note, request_human_action]
 
 BROWSER_TOOLS = [_budgeted(t) for t in
                  ([browser_use_task] if getattr(settings, "ENABLE_BROWSER_USE_TASK", False) else []) + _CORE_TOOLS]
 BROWSER_TOOL_NAMES = [t.name for t in _CORE_TOOLS] + ["browser_use_task"]
-OBSERVATION_TOOL_NAMES = {"get_page_content", "find_on_page", "request_human_action", "browser_use_task"}
+OBSERVATION_TOOL_NAMES = {"get_page_content", "find_on_page", "extract_listings", "request_human_action", "browser_use_task"}

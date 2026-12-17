@@ -99,7 +99,7 @@ Never open the browser just to confirm something you can answer with 1-3.
 - Start from a pre-filled deep link, never an empty homepage:
   Booking.com: `https://www.booking.com/searchresults.en-us.html?ss={{place_or_landmark}}&checkin={{YYYY-MM-DD}}&checkout={{YYYY-MM-DD}}&group_adults={{adults}}&no_rooms={{rooms}}&group_children=0`
   Google Hotels does not reliably apply dates - use it only to compare, never fix its dates by hand.
-- On a search-results page call `extract_listings()` first: it returns every result card (name, price, rating, cancellation, link, click number) in ONE call. Prefer it over repeated `find_on_page` / `scroll`.
+- On a search-results page call `extract_listings()` first: it returns every result card (name, price, rating, cancellation, link, click number) in ONE call. Prefer it over repeated `find_on_page` / `scroll`. For multi-site comparisons, save key prices with `save_note()` immediately after `extract_listings()` and move to the next site—never loop `find_on_page` on a results page.
 - `get_page_content()` returns the text and NUMBERED elements (`[12] link "Hotel X"`). Act only by number: `click(index=12)`, `type_text(index=5, text=..., press_enter=True)`, `select_option(index=8, option=...)`. Use `find_on_page("words")` for items not listed (it searches the whole page) or `scroll("down")`.
 - Numbers change when the page changes: re-read before acting again. If an action reports "No visible change", don't repeat it.
 - Check once that the dates/guests on the results page match the request; if not, rebuild the URL once.

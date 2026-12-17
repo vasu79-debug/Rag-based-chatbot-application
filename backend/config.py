@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     # Progress-based browsing: the agent keeps going while it finds NEW information and stops
     # only after BROWSER_STALL_LIMIT actions without progress, or at the safety caps below.
     BROWSER_STALL_LIMIT: int = 6
-    BROWSER_MAX_ACTIONS: int = 35       # hard safety cap per user message (browser_use_task = 5)
+    BROWSER_MAX_ACTIONS: int = 60       # hard safety cap per user message (browser_use_task = 5)
     BROWSER_MAX_SECONDS: int = 300      # hard time cap per user message
     # Context compaction: keep this many recent tool steps verbatim; older ones become a summary.
     CONTEXT_KEEP_STEPS: int = 6

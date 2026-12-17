@@ -353,9 +353,9 @@ MAX_NOTES = 30
 
 
 def _new_turn_state() -> dict:
-    return {"actions": 0, "navigations": {}, "refusals": 0, "since_progress": 0, "started": time.time(),
-            "urls": set(), "pages": set(), "names": set(), "queries": set(), "scroll": {}, "events": [],
-            "stop_reason": ""}
+    return {"actions": 0, "navigations": {}, "refusals": 0, "since_progress": 0, "consecutive_find": 0,
+            "started": time.time(), "urls": set(), "pages": set(), "names": set(), "queries": set(),
+            "scroll": {}, "events": [], "stop_reason": ""}
 
 
 def _turn(sid: str) -> dict:
@@ -432,7 +432,12 @@ def _measure_progress(st: dict, name: str, kwargs: dict, result: str) -> tuple[b
         st["names"].update(names)
         url = (re.search(r'url="([^"]+)"', text) or [None, ""])[1]
         return (bool(new), f"Found {len(names)} results on {_host_of(url)}" if new else None)
+    if name != "find_on_page" and name not in FREE_TOOLS:
+        st["consecutive_find"] = 0
     if name == "find_on_page":
+        st["consecutive_find"] += 1
+        if st["consecutive_find"] > 2:
+            return False, None
         q = (kwargs.get("query") or "").lower().strip()
         if "No matches for" not in text and q not in st["queries"]:
             st["queries"].add(q)
@@ -517,7 +522,9 @@ def _budgeted(t):
             state["since_progress"] = 0
         elif t.name not in FREE_TOOLS:
             state["since_progress"] += 1
-            if state["since_progress"] == BROWSER_STALL_LIMIT - 2:
+            if t.name == "find_on_page" and state["consecutive_find"] > 2:
+                result = f"{result}\n[Hint: Stop repeating find_on_page. Call extract_listings() to read all result cards in one call, or navigate to the next site.]"
+            elif state["since_progress"] == BROWSER_STALL_LIMIT - 2:
                 result = f"{result}\n[Note: no new information in the last few actions - change approach or prepare to answer.]"
         return result
 
